@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Radar Visualization &amp; Control Panel</title>
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, Tahoma, sans-serif;
+            background: #0b1220;
+            color: #e2e8f0;
+            min-height: 100vh;
+        }
+
+        header {
+            padding: 16px 24px;
+            background: #111827;
+            border-bottom: 1px solid #1f2937;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        header h1 {
+            font-size: 22px;
+            font-weight: 700;
+            color: #f8fafc;
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #1f2937;
+            padding: 8px 14px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #ef4444;
+            transition: background 0.3s, box-shadow 0.3s;
+        }
+
+        .dot.online {
+            background: #22c55e;
+            box-shadow: 0 0 10px #22c55e;
+        }
+
+        .dot.demo {
+            background: #f59e0b;
+            box-shadow: 0 0 10px #f59e0b;
+        }
+
+        .wrapper {
+            display: grid;
+            grid-template-columns: 1fr 340px;
+            gap: 18px;
+            padding: 18px;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .chart-box,
+        .panel {
+            background: #111827;
+            border: 1px solid #1f2937;
+            border-radius: 14px;
+            padding: 18px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .chart-title {
+            font-size: 18px;
+            color: #60a5fa;
+            font-weight: 700;
+        }
+
+        .legend-note {
+            font-size: 12px;
+            color: #94a3b8;
+        }
+
+        #chart {
+            width: 100%;
+            height: 680px;
+        }
+
+        .block {
+            margin-bottom: 20px;
+        }
+
+        .block:last-child {
+            margin-bottom: 0;
+        }
+
+        .block h2 {
+            font-size: 16px;
+            margin-bottom: 12px;
+            color: #60a5fa;
+            border-bottom: 1px solid #1f2937;
+            padding-bottom: 6px;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            font-size: 14px;
+            border-bottom: 1px solid #1e293b;
+        }
+
+        .info-row span:last-child {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-weight: 600;
+            color: #38bdf8;
+        }
+
+        label {
+            display: block;
+            margin-top: 10px;
+            margin-bottom: 4px;
+            font-size: 13px;
+            color: #cbd5e1;
+        }
+
+        input {
+            width: 100%;
+            padding: 9px 12px;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            background: #1e293b;
+            color: #f8fafc;
+            font-size: 14px;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #3b82f6;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            margin-top: 14px;
+        }
+
+        button {
+            flex: 1;
+            padding: 9px 12px;
+            border: none;
+            border-radius: 8px;
+            background: #2563eb;
+            color: #ffffff;
+            font-weight: 600;
+            font-size: 13px;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        button.secondary {
+            background: #334155;
+        }
+
+        button.secondary:hover {
+            background: #475569;
+        }
+
+        button.demo-btn {
+            flex: 0 0 auto;
+            background: #d97706;
+            padding: 8px 14px;
+        }
+
+        button.demo-btn:hover {
+            background: #b45309;
+        }
+
+        button.demo-btn.active {
+            background: #059669;
+        }
+
+        .log {
+            background: #0b1220;
+            border: 1px solid #1e293b;
+            border-radius: 8px;
+            padding: 10px;
+            height: 170px;
+            overflow-y: auto;
+            font-size: 12px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        }
+
+        .log div {
+            margin-bottom: 5px;
+            line-height: 1.4;
+            word-break: break-word;
+        }
+
+        @media (max-width: 1024px) {
+            .wrapper {
+                grid-template-columns: 1fr;
+            }
+            #chart {
+                height: 500px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Radar Visualization &amp; Control Panel</h1>
+    <div class="header-controls">
+        <button id="demoBtn" class="demo-btn" onclick="toggleDemoMode()">Увімкнути демо-режим</button>
+        <div class="status-badge">
+            <div class="dot" id="stateDot"></div>
+            <span id="stateText">Відключено</span>
+        </div>
+    </div>
+</header>
+
+<div class="wrapper">
+    <div class="chart-box">
+        <div class="chart-header">
+            <div class="chart-title">Полярний графік виявлених цілей</div>
+            <div class="legend-note">Колір: log₁₀(power) | Прозорість: слід за 3 оберти</div>
+        </div>
+        <div id="chart"></div>
+    </div>
+
+    <div class="panel">
+        <div class="block">
+            <h2>Телеметрія</h2>
+            <div class="info-row">
+                <span>Отримано пакетів</span>
+                <span id="packets">0</span>
+            </div>
+            <div class="info-row">
+                <span>Активних відміток</span>
+                <span id="targets">0</span>
+            </div>
+            <div class="info-row">
+                <span>Поточний азимут</span>
+                <span id="angle">-</span>
+            </div>
+        </div>
+
+        <div class="block">
+            <h2>Параметри радару (API)</h2>
+            <label for="mpr">Вимірювань за оберт (1–360)</label>
+            <input id="mpr" type="number" min="1" max="360" step="1" value="180">
+
+            <label for="rpm">Швидкість обертання (0.1–60 RPM)</label>
+            <input id="rpm" type="number" min="0.1" max="60" step="0.1" value="10">
+
+            <label for="numTargets">Кількість цілей (1–50)</label>
+            <input id="numTargets" type="number" min="1" max="50" step="1" value="5">
+
+            <label for="speed">Швидкість цілей (0–20000 км/год)</label>
+            <input id="speed" type="number" min="0" max="20000" step="100" value="3000">
+
+            <div class="btn-group">
+                <button onclick="saveConfig()">Застосувати</button>
+                <button class="secondary" onclick="loadConfig()">Оновити</button>
+            </div>
+        </div>
+
+        <div class="block">
+            <h2>Журнал подій</h2>
+            <div class="log" id="logBox"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const WS_URL = "ws://localhost:21700";
+    const API_URL = "http://localhost:21700/config";
+
+    const LIGHT_SPEED_KM_S = 300000; // швидкість світла, км/с
+    const MAX_DISTANCE_KM = 150;     // зона 200x200 км -> макс. радіус ≈ 141.4 км
+    const TRAIL_ROTATIONS = 3;       // тривалість згасання сліду в обертах
+
+    let ws = null;
+    let reconnectTimer = null;
+    let chartReady = false;
+    let scans = [];
+    let packetCounter = 0;
+    let currentAngle = 0;
+    let currentRpm = 10;
+
+    // Параметри локального демо-режиму (для перегляду без Docker)
+    let demoMode = false;
+    let demoTimer = null;
+    let demoConfig = {
+        measurementsPerRotation: 180,
+        rotationSpeed: 10,
+        numberOfTargets: 5,
+        targetSpeed: 3000
+    };
+    let demoTargets = [];
+    let demoLastTick = Date.now();
+
+    function addLog(text, color = "#e2e8f0") {
+        const box = document.getElementById("logBox");
+        if (!box) return;
+        const row = document.createElement("div");
+        row.textContent = `[${new Date().toLocaleTimeString()}] ${text}`;
+        row.style.color = color;
+        box.prepend(row);
+        while (box.children.length > 50) {
+            box.removeChild(box.lastChild);
+        }
+    }
+
+    function setStatus(state, label) {
+        const dot = document.getElementById("stateDot");
+        const text = document.getElementById("stateText");
+        dot.classList.remove("online", "demo");
+        if (state === "online") dot.classList.add("online");
+        if (state === "demo") dot.classList.add("demo");
+        text.textContent = label;
+    }
+
+    function getMarkLifetimeMs() {
+        const rotationTimeMs = (60 / Math.max(currentRpm, 0.1)) * 1000;
+        return Math.min(Math.max(rotationTimeMs * TRAIL_ROTATIONS, 3000), 30000);
+    }
+
+    function buildChart() {
+        if (typeof Plotly === "undefined") {
+            addLog("Помилка: бібліотеку Plotly.js не завантажено.", "#ef4444");
+            return;
+        }
+
+        const targetsTrace = {
+            type: "scatterpolar",
+            mode: "markers",
+            name: "Цілі",
+            r: [],
+            theta: [],
+            text: [],
+            hoverinfo: "text",
+            marker: {
+                size: [],
+                color: [],
+                opacity: [],
+                colorscale: [
+                    [0.0, "#38bdf8"],
+                    [0.35, "#fde047"],
+                    [0.7, "#fb923c"],
+                    [1.0, "#ef4444"]
+                ],
+                cmin: -1,
+                cmax: 4,
+                colorbar: {
+                    title: {
+                        text: "log₁₀(P)",
+                        font: { color: "#cbd5e1", size: 12 }
+                    },
+                    thickness: 14,
+                    len: 0.7,
+                    tickfont: { color: "#cbd5e1" }
+                }
+            }
+        };
+
+        const sweepTrace = {
+            type: "scatterpolar",
+            mode: "lines",
+            name: "Промінь",
+            r: [0, MAX_DISTANCE_KM],
+            theta: [0, 0],
+            hoverinfo: "none",
+            line: {
+                color: "rgba(34, 197, 94, 0.65)",
+                width: 2
+            }
+        };
+
+        const layout = {
+            showlegend: false,
+            paper_bgcolor: "#111827",
+            plot_bgcolor: "#111827",
+            font: { color: "#e2e8f0" },
+            polar: {
+                bgcolor: "#0b1220",
+                radialaxis: {
+                    visible: true,
+                    range: [0, MAX_DISTANCE_KM],
+                    ticksuffix: " км",
+                    gridcolor: "#1e293b",
+                    linecolor: "#334155"
+                },
+                angularaxis: {
+                    rotation: 90,
+                    direction: "clockwise",
+                    gridcolor: "#1e293b",
+                    linecolor: "#334155"
+                }
+            },
+            margin: { t: 30, l: 40, r: 40, b: 30 }
+        };
+
+        Plotly.newPlot("chart", [targetsTrace, sweepTrace], layout, {
+            responsive: true,
+            displaylogo: false
+        }).then(() => {
+            chartReady = true;
+        }).catch((err) => {
+            addLog("Помилка ініціалізації графіка: " + err.message, "#ef4444");
+        });
+    }
+
+    function closeConnection() {
+        if (reconnectTimer) {
+            clearTimeout(reconnectTimer);
+            reconnectTimer = null;
+        }
+        if (ws) {
+            ws.onopen = null;
+            ws.onclose = null;
+            ws.onerror = null;
+            ws.onmessage = null;
+            try {
+                ws.close();
+            } catch (_) {
+                // Ігноруємо помилки при закритті
+            }
+            ws = null;
+        }
+    }
+
+    function openConnection() {
+        if (demoMode) return;
+        closeConnection();
+
+        // У захищеному HTTPS-прев'ю браузер блокує ws://localhost (Mixed Content)
+        if (window.location.protocol === "https:") {
+            setStatus("offline", "HTTPS-прев'ю");
+            addLog("HTTPS-сторінка блокує ws://localhost:21700. Відкрийте файл локально для Docker або натисніть «Увімкнути демо-режим».", "#f59e0b");
+            return;
+        }
+
+        try {
+            ws = new WebSocket(WS_URL);
+        } catch (err) {
+            setStatus("offline", "Помилка WS");
+            addLog("Не вдалося створити WebSocket: " + err.message, "#ef4444");
+            return;
+        }
+
+        ws.onopen = () => {
+            setStatus("online", "Підключено");
+            addLog("WebSocket підключено до " + WS_URL, "#22c55e");
+            loadConfig();
+        };
+
+        ws.onclose = () => {
+            if (demoMode) return;
+            setStatus("offline", "Відключено");
+            addLog("З'єднання закрито. Повтор через 3 с...", "#ef4444");
+            reconnectTimer = setTimeout(openConnection, 3000);
+        };
+
+        ws.onerror = () => {
+            if (demoMode) return;
+            addLog("Помилка WebSocket (переконайтеся, що Docker-контейнер запущено на порту 21700)", "#ef4444");
+        };
+
+        ws.onmessage = (event) => {
+            try {
+                const msg = JSON.parse(event.data);
+                handlePacket(msg);
+            } catch (err) {
+                addLog("Помилка парсингу JSON: " + err.message, "#ef4444");
+            }
+        };
+    }
+
+    function handlePacket(data) {
+        packetCounter++;
+        document.getElementById("packets").textContent = packetCounter;
+
+        if (typeof data.scanAngle === "number") {
+            currentAngle = ((data.scanAngle % 360) + 360) % 360;
+            document.getElementById("angle").textContent = currentAngle.toFixed(1) + "°";
+        }
+
+        const now = Date.now();
+        const lifetime = getMarkLifetimeMs();
+        scans = scans.filter((item) => now - item.timestamp < lifetime);
+
+        if (Array.isArray(data.echoResponses) && data.echoResponses.length > 0) {
+            data.echoResponses.forEach((echo) => {
+                if (typeof echo.time !== "number") return;
+                const distanceKm = (LIGHT_SPEED_KM_S * echo.time) / 2;
+                if (distanceKm >= 0 && distanceKm <= MAX_DISTANCE_KM) {
+                    const rawPower = typeof echo.power === "number" ? echo.power : 1;
+                    const logPower = Math.log10(Math.max(rawPower, 0.01));
+                    scans.push({
+                        angle: currentAngle,
+                        radius: distanceKm,
+                        power: rawPower,
+                        logPower: logPower,
+                        timestamp: now
+                    });
+                }
+            });
+        }
+
+        document.getElementById("targets").textContent = scans.length;
+    }
+
+    function redraw() {
+        if (!chartReady || typeof Plotly === "undefined") return;
+
+        const now = Date.now();
+        const lifetime = getMarkLifetimeMs();
+        scans = scans.filter((item) => now - item.timestamp < lifetime);
+        document.getElementById("targets").textContent = scans.length;
+
+        const r = scans.map((s) => s.radius);
+        const theta = scans.map((s) => s.angle);
+        const color = scans.map((s) => s.logPower);
+        const size = scans.map((s) => Math.max(6, Math.min(16, 8 + s.logPower * 2)));
+        const opacity = scans.map((s) => Math.max(0.1, 1 - (now - s.timestamp) / lifetime));
+        const text = scans.map((s) =>
+            `Азимут: ${s.angle.toFixed(1)}°<br>Відстань: ${s.radius.toFixed(2)} км<br>Потужність: ${s.power.toFixed(2)}`
+        );
+
+        try {
+            Plotly.restyle("chart", {
+                r: [r],
+                theta: [theta],
+                text: [text],
+                "marker.color": [color],
+                "marker.size": [size],
+                "marker.opacity": [opacity]
+            }, [0]);
+
+            Plotly.restyle("chart", {
+                theta: [[currentAngle, currentAngle]]
+            }, [1]);
+        } catch (err) {
+            addLog("Помилка оновлення графіка: " + err.message, "#ef4444");
+        }
+    }
+
+    async function loadConfig() {
+        if (demoMode) {
+            document.getElementById("mpr").value = demoConfig.measurementsPerRotation;
+            document.getElementById("rpm").value = demoConfig.rotationSpeed;
+            document.getElementById("numTargets").value = demoConfig.numberOfTargets;
+            document.getElementById("speed").value = demoConfig.targetSpeed;
+            addLog("Параметри демо-режиму оновлено у формі", "#38bdf8");
+            return;
+        }
+
+        if (window.location.protocol === "https:") {
+            addLog("HTTP API запит недоступний в HTTPS-прев'ю. Запустіть файл локально.", "#f59e0b");
+            return;
+        }
+
+        try {
+            const response = await fetch(API_URL);
+            if (!response.ok) throw new Error("HTTP " + response.status);
+            const cfg = await response.json();
+
+            if (cfg.measurementsPerRotation != null) document.getElementById("mpr").value = cfg.measurementsPerRotation;
+            if (cfg.rotationSpeed != null) {
+                document.getElementById("rpm").value = cfg.rotationSpeed;
+                currentRpm = Number(cfg.rotationSpeed);
+            }
+            if (cfg.numberOfTargets != null) document.getElementById("numTargets").value = cfg.numberOfTargets;
+            if (cfg.targetSpeed != null) document.getElementById("speed").value = cfg.targetSpeed;
+
+            addLog("Конфігурацію завантажено з сервера", "#38bdf8");
+        } catch (err) {
+            addLog("Не вдалося завантажити конфігурацію: " + err.message, "#f59e0b");
+        }
+    }
+
+    async function saveConfig() {
+        const payload = {
+            measurementsPerRotation: Number(document.getElementById("mpr").value),
+            rotationSpeed: Number(document.getElementById("rpm").value),
+            numberOfTargets: Number(document.getElementById("numTargets").value),
+            targetSpeed: Number(document.getElementById("speed").value)
+        };
+
+        if (
+            !Number.isInteger(payload.measurementsPerRotation) || payload.measurementsPerRotation < 1 || payload.measurementsPerRotation > 360 ||
+            Number.isNaN(payload.rotationSpeed) || payload.rotationSpeed < 0.1 || payload.rotationSpeed > 60 ||
+            !Number.isInteger(payload.numberOfTargets) || payload.numberOfTargets < 1 || payload.numberOfTargets > 50 ||
+            Number.isNaN(payload.targetSpeed) || payload.targetSpeed < 0 || payload.targetSpeed > 20000
+        ) {
+            addLog("Перевірте коректність діапазонів параметрів", "#ef4444");
+            return;
+        }
+
+        if (demoMode) {
+            demoConfig = { ...payload };
+            currentRpm = payload.rotationSpeed;
+            scans = [];
+            initDemoTargets();
+            restartDemoLoop();
+            addLog("Параметри демо-радару оновлено", "#22c55e");
+            return;
+        }
+
+        if (window.location.protocol === "https:") {
+            addLog("Зміна параметрів через HTTP API недоступна в HTTPS-прев'ю.", "#f59e0b");
+            return;
+        }
+
+        try {
+            const response = await fetch(API_URL, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+
+            const result = await response.json().catch(() => ({}));
+
+            if (response.ok) {
+                currentRpm = payload.rotationSpeed;
+                scans = [];
+                addLog("Параметри радару успішно оновлено", "#22c55e");
+            } else {
+                addLog("Помилка API: " + (result.error || result.message || response.status), "#ef4444");
+            }
+        } catch (err) {
+            addLog("Помилка з'єднання з API: " + err.message, "#ef4444");
+        }
+    }
+
+    /* ---------- ДЕМО-ЕМУЛЯТОР (для тестування інтерфейсу без Docker) ---------- */
+    function spawnDemoTarget(onEdge = false) {
+        let x, y;
+        if (onEdge) {
+            const side = Math.floor(Math.random() * 4);
+            const pos = (Math.random() * 200) - 100;
+            if (side === 0) { x = -100; y = pos; }
+            else if (side === 1) { x = 100; y = pos; }
+            else if (side === 2) { x = pos; y = -100; }
+            else { x = pos; y = 100; }
+        } else {
+            x = (Math.random() * 180) - 90;
+            y = (Math.random() * 180) - 90;
+        }
+        const heading = Math.random() * Math.PI * 2;
+        return { x, y, heading };
+    }
+
+    function initDemoTargets() {
+        demoTargets = [];
+        for (let i = 0; i < demoConfig.numberOfTargets; i++) {
+            demoTargets.push(spawnDemoTarget(false));
+        }
+    }
+
+    function stepDemoRadar() {
+        const now = Date.now();
+        const dtSec = (now - demoLastTick) / 1000;
+        demoLastTick = now;
+
+        const stepDeg = 360 / demoConfig.measurementsPerRotation;
+        const prevAngle = currentAngle;
+        const nextAngle = (prevAngle + stepDeg) % 360;
+        const speedKmS = demoConfig.targetSpeed / 3600;
+
+        const echoResponses = [];
+
+        for (let i = 0; i < demoTargets.length; i++) {
+            const t = demoTargets[i];
+            t.x += Math.sin(t.heading) * speedKmS * dtSec;
+            t.y += Math.cos(t.heading) * speedKmS * dtSec;
+
+            if (Math.abs(t.x) > 100 || Math.abs(t.y) > 100) {
+                demoTargets[i] = spawnDemoTarget(true);
+                continue;
+            }
+
+            const distKm = Math.hypot(t.x, t.y);
+            let azimuth = (Math.atan2(t.x, t.y) * 180) / Math.PI;
+            if (azimuth < 0) azimuth += 360;
+
+            const inSector = prevAngle <= nextAngle
+                ? (azimuth >= prevAngle && azimuth < nextAngle)
+                : (azimuth >= prevAngle || azimuth < nextAngle);
+
+            if (inSector && distKm > 0.5) {
+                const timeSec = (2 * distKm) / LIGHT_SPEED_KM_S;
+                const power = Math.pow(100 / distKm, 4);
+                echoResponses.push({ time: timeSec, power: power });
+            }
+        }
+
+        echoResponses.sort((a, b) => a.time - b.time);
+
+        handlePacket({
+            scanAngle: nextAngle,
+            pulseDuration: 1,
+            echoResponses: echoResponses
+        });
+    }
+
+    function restartDemoLoop() {
+        if (demoTimer) clearInterval(demoTimer);
+        const rateHz = Math.min((demoConfig.measurementsPerRotation * demoConfig.rotationSpeed) / 60, 60);
+        const intervalMs = Math.max(16, Math.round(1000 / Math.max(rateHz, 1)));
+        demoLastTick = Date.now();
+        demoTimer = setInterval(stepDemoRadar, intervalMs);
+    }
+
+    function toggleDemoMode() {
+        const btn = document.getElementById("demoBtn");
+        demoMode = !demoMode;
+
+        if (demoMode) {
+            closeConnection();
+            scans = [];
+            currentRpm = demoConfig.rotationSpeed;
+            initDemoTargets();
+            restartDemoLoop();
+            setStatus("demo", "Демо-режим");
+            btn.textContent = "Вимкнути демо-режим";
+            btn.classList.add("active");
+            addLog("Увімкнено локальний демо-режим (емуляція зони 200×200 км)", "#f59e0b");
+        } else {
+            if (demoTimer) {
+                clearInterval(demoTimer);
+                demoTimer = null;
+            }
+            scans = [];
+            btn.textContent = "Увімкнути демо-режим";
+            btn.classList.remove("active");
+            addLog("Демо-режим вимкнено. Спроба підключення до WebSocket...", "#94a3b8");
+            openConnection();
+        }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+        buildChart();
+        openConnection();
+        setInterval(redraw, 100);
+    });
+</script>
+
+</body>
+</html>
