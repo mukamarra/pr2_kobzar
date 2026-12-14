@@ -51,11 +51,11 @@ docker run --rm --name radar-emulator -p 21700:21700 iperekrestov/university:rad
 
 ### Робота радару з параметрами за замовчуванням
 
-<!-- !\\\[Робота радару за замовчуванням](screenshots/screenshot1.png) -->
+[Робота радару за замовчуванням](screenshots/screenshot1.png)
 
 ### Результат після зміни параметрів через API
 
-<!-- !\\\[Робота радару після зміни параметрів](screenshots/screenshot2.png) -->
+[Робота радару після зміни параметрів](screenshots/screenshot2.png)
 
 
 
